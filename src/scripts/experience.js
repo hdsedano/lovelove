@@ -1,37 +1,6 @@
 /* The composition and the message stay in the visitor's browser. Nothing from them is stored or sent. */
 (function () {
-  const MENSAJES = [
-    "You showed up today. That counts, even if it doesn't feel like much.",
-    "Bad days are real. They're also, statistically, temporary.",
-    "Eat something. Drink some water. Be annoyingly basic about it. It helps more than it should.",
-    "You don't have to be okay right now. You just have to get to bedtime.",
-    "Whatever you're carrying, you're allowed to set it down for five minutes.",
-    "Text one person today. It doesn't have to be deep. \u201CHey, thinking of you\u201D works.",
-    "You're probably being harder on yourself than you'd be on anyone you know.",
-    "Nobody has it all figured out. Some people just have better lighting.",
-    "Doing the next small thing is a legitimate strategy.",
-    "Someone out there is glad you exist. Probably more than one. They're just bad at saying it.",
-    "Love isn't something you wait to feel. It's holding a door, answering a call, showing up. You've done all three.",
-    "A walk around the block won't fix everything. It does fix a surprising amount.",
-    "You've survived every bad day so far. That's a 100% record.",
-    "It's okay if today's only win is that it's over.",
-    "Be kind to someone today, even a little. It works on the person doing it, too.",
-    "Your worth isn't a number. Not your income, not your followers, not your step count.",
-    "A rough patch is a terrible time to review your whole life. Save it for a better day.",
-    "Asking for help isn't weakness. It's just good logistics.",
-    "You can be a work in progress and a good person at the same time.",
-    "Somewhere, a stranger is having the exact same day you are. Wave at them in your head.",
-    "Put the phone down for ten minutes. The internet will wait. It's very patient.",
-    "Cry if you need to. Then maybe a snack.",
-    "Tired is not the same as broken.",
-    "Lower the bar today. Then step over it. That counts.",
-    "Most love is small and ordinary: a ride, a meal, a \u201Cyou good?\u201D Do one today, or let someone do one for you.",
-    "You can't fix everything today. Pick one thing, ignore the rest, skip the guilt.",
-    "Not every thought you have today is true. The \u201CI'm failing at everything\u201D one is usually a bad narrator.",
-    "If this were a TV show, this would be the slow episode. Those are the ones that set up the good part.",
-    "Let somebody help you carry something this week. Groceries count.",
-    "You made it this far today. Take the small win."
-  ];
+  const MENSAJES = JSON.parse(document.getElementById('reveal-messages').textContent);
   /* Bold, flat, print-like palettes. fondo = background of the hero after the reveal. */
   const PALETAS = [
     { fondo: '#f1e6cf', mult: true, c: ['#ff4b2b', '#1f4fe0', '#ffc61a', '#0fa38a', '#ff8fb5', '#17151a'] },

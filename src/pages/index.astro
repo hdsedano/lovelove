@@ -2,9 +2,17 @@
 import '../styles/global.css';
 import Hero from '../components/Hero.astro';
 import Story from '../components/Story.astro';
+import rawMessages from '../data/messages.txt?raw';
+import { parseMessages } from '../data/messages.js';
+
+const messages = parseMessages(rawMessages);
+if (messages.length === 0) {
+  throw new Error('src/data/messages.txt has no messages.');
+}
 
 const title = "Love Love — It's so simple: love forever, forever love";
 const description = "It's so simple: love forever, forever love.";
+const revealMessages = JSON.stringify(messages).replace(/</g, '\\u003c');
 ---
 
 <html lang="en">
@@ -45,6 +53,7 @@ const description = "It's so simple: love forever, forever love.";
     <Hero />
     <Story />
     <footer>LOVE LOVE</footer>
+    <script type="application/json" id="reveal-messages" set:html={revealMessages}></script>
     <script>
       import '../scripts/experience.js';
     </script>

@@ -1,3 +1,11 @@
+# Love Love
+
+## Reveal messages
+
+The lines shown after “Show me” live in `src/data/messages.txt`, one message per line. Blank lines and lines starting with `#` are ignored.
+
+To add a message, put it on its own line, commit to `main`, and Vercel republishes the site.
+
 # Astro Starter Kit: Minimal
 
 ```sh
