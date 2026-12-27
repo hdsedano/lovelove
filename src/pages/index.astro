@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import Hero from '../components/Hero.astro';
 import Story from '../components/Story.astro';
+import Wordmark from '../components/Wordmark.astro';
 import rawMessages from '../data/messages.txt?raw';
 import { parseMessages } from '../data/messages.js';
 
@@ -10,8 +11,9 @@ if (messages.length === 0) {
   throw new Error('src/data/messages.txt has no messages.');
 }
 
-const title = "Love Love — It's so simple: love forever, forever love";
+const title = "lovelove.ink — It's so simple: love forever, forever love";
 const description = "It's so simple: love forever, forever love.";
+const ogImage = 'https://lovelove.ink/og.png';
 const revealMessages = JSON.stringify(messages).replace(/</g, '\\u003c');
 ---
 
@@ -22,24 +24,31 @@ const revealMessages = JSON.stringify(messages).replace(/</g, '\\u003c');
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#F5F2EB" />
     <link rel="canonical" href="https://lovelove.ink" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
 
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://lovelove.ink" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:site_name" content="Love Love" />
+    <meta property="og:site_name" content="lovelove.ink" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Rough day? — lovelove.ink" />
 
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
 
     <script type="application/ld+json" set:html={JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      name: 'Love Love',
+      name: 'lovelove.ink',
       url: 'https://lovelove.ink',
       description,
       inLanguage: 'en'
@@ -47,12 +56,12 @@ const revealMessages = JSON.stringify(messages).replace(/</g, '\\u003c');
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Libre+Bodoni:ital,wght@0,400;0,500;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
   </head>
   <body>
     <Hero />
     <Story />
-    <footer>LOVE LOVE</footer>
+    <footer><Wordmark /></footer>
     <script type="application/json" id="reveal-messages" set:html={revealMessages}></script>
     <script>
       import '../scripts/experience.js';

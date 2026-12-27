@@ -11,11 +11,11 @@
     { fondo: '#f6c9d4', mult: true, c: ['#d6282d', '#1f4fe0', '#17151a', '#ffc61a', '#0f9d8a', '#fff8ea'] }
   ];
   const $ = id => document.getElementById(id);
-  const portada = $('portada'), svg = $('composicion'), boton = $('boton'), otra = $('otra'), msg = $('mensaje'), tarjeta = $('tarjeta');
+  const portada = $('portada'), svg = $('composicion'), boton = $('boton'), otra = $('otra'), pasar = $('pasar'), msg = $('mensaje'), tarjeta = $('tarjeta'), paseEstado = $('pase-estado');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
   const NS = 'http://www.w3.org/2000/svg';
-  let bolsa = [], ultimo = -1, holdStart = 0;
+  let bolsa = [], ultimo = -1, holdStart = 0, mensajeActual = '', paletaActual = null, estadoTimer = 0;
 
   function siguiente() {
     if (!bolsa.length) {
@@ -90,6 +90,7 @@
     portada.style.backgroundColor = P.fondo;
     svg.classList.toggle('multiplica', P.mult);
     const strong = cols.find(c => c !== '#fff4e0' && c !== '#fff1d6' && c !== '#fff6e2' && c !== '#fff8ea' && c !== '#e9efe6' && c !== '#17151a') || cols[0];
+    paletaActual = { fondo: P.fondo, acento: strong, colores: cols };
     document.documentElement.style.setProperty('--acento', strong);
     const n = Math.round((W < 700 ? 12 : 17) + fuerza * 7);
     const formasBase = FORMAS.slice().sort(() => Math.random() - .5);
@@ -114,6 +115,7 @@
   }
 
   function decir(texto, inmediato) {
+    mensajeActual = texto;
     msg.classList.add('sale');
     setTimeout(() => { msg.textContent = texto; msg.classList.remove('sale'); }, inmediato || reduce.matches ? 0 : 300);
   }
@@ -136,6 +138,7 @@
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => boton.addEventListener(e, soltar));
   boton.addEventListener('click', () => { const d = holdStart ? performance.now() - holdStart : 500; holdStart = 0; revelar(Math.min(d / 1500, 1), true); });
   otra.addEventListener('click', () => revelar(.5, false));
+  if (pasar) pasar.addEventListener('click', () => pasarPostal());
   boton.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') holdStart = 0; });
   window.addEventListener('resize', () => {
     if (portada.classList.contains('abierta')) {
@@ -144,11 +147,148 @@
     }
   });
 
-  const storyLink = document.querySelector('[data-leer-historia]');
-  if (storyLink) {
-    storyLink.addEventListener('click', () => {
-      document.getElementById('historia').scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth' });
+  function confirmar(texto) {
+    if (!paseEstado) return;
+    paseEstado.textContent = texto;
+    clearTimeout(estadoTimer);
+    estadoTimer = setTimeout(() => { paseEstado.textContent = ''; }, 2400);
+  }
+
+  function envolver(ctx, texto, max) {
+    const palabras = texto.split(/\s+/);
+    const lineas = [];
+    let linea = '';
+    for (const palabra of palabras) {
+      const prueba = linea ? linea + ' ' + palabra : palabra;
+      if (ctx.measureText(prueba).width <= max) linea = prueba;
+      else {
+        if (linea) lineas.push(linea);
+        linea = palabra;
+      }
+    }
+    if (linea) lineas.push(linea);
+    return lineas;
+  }
+
+  function grano(ctx, w, h) {
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (Math.random() - .5) * 18;
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function hexAlpha(hex, a) {
+    const n = hex.replace('#', '');
+    const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  async function dibujarPostal() {
+    const texto = mensajeActual || msg.textContent || '';
+    const W = 1800, H = 1200;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#F5F2EB';
+    ctx.fillRect(0, 0, W, H);
+    grano(ctx, W, H);
+
+    const acento = (paletaActual && paletaActual.acento) || '#C82323';
+    ctx.fillStyle = hexAlpha(acento, .16);
+    ctx.beginPath();
+    ctx.arc(W * .86, H * .18, 210, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hexAlpha(acento, .1);
+    ctx.beginPath();
+    ctx.ellipse(W * .14, H * .82, 180, 120, -.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    try {
+      await document.fonts.load('400 78px "Instrument Serif"');
+      await document.fonts.load('400 46px "Libre Bodoni"');
+    } catch (e) {}
+
+    ctx.fillStyle = '#141414';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let size = 78;
+    let lineas = [];
+    do {
+      ctx.font = `400 ${size}px "Instrument Serif", Georgia, serif`;
+      lineas = envolver(ctx, texto, W * .72);
+      if (lineas.length <= 6 && lineas.every(l => ctx.measureText(l).width <= W * .72)) break;
+      size -= 2;
+    } while (size > 40);
+    const lineH = Math.round(size * 1.18);
+    const blockH = lineas.length * lineH;
+    let y = (H - blockH) / 2 - 18;
+    for (const linea of lineas) {
+      ctx.fillText(linea, W / 2, y);
+      y += lineH;
+    }
+
+    const marca = 46;
+    ctx.font = `400 ${marca}px "Libre Bodoni", Georgia, serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    const left = 'lovelove', right = 'ink';
+    const lw = ctx.measureText(left).width;
+    const rw = ctx.measureText(right).width;
+    const dot = marca * .18;
+    const gap = marca * .12;
+    const total = lw + gap + dot + gap + rw;
+    const x0 = (W - total) / 2;
+    const base = H - 92;
+    ctx.fillStyle = '#141414';
+    ctx.fillText(left, x0, base);
+    ctx.fillStyle = '#C82323';
+    ctx.beginPath();
+    ctx.arc(x0 + lw + gap + dot / 2, base - marca * .12, dot / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#141414';
+    ctx.fillText(right, x0 + lw + gap + dot + gap, base);
+
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('postcard')), 'image/png');
     });
+  }
+
+  async function pasarPostal() {
+    if (!pasar) return;
+    pasar.disabled = true;
+    try {
+      const blob = await dibujarPostal();
+      const file = new File([blob], 'lovelove.ink.png', { type: 'image/png' });
+      const payload = { files: [file], title: 'lovelove.ink', text: mensajeActual };
+      if (navigator.canShare && navigator.canShare(payload) && navigator.share) {
+        try {
+          await navigator.share(payload);
+          confirmar('Shared');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'lovelove.ink.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      confirmar('Saved');
+    } catch (err) {
+      confirmar('Try again');
+    } finally {
+      pasar.disabled = false;
+    }
   }
 
   const s = new IntersectionObserver(e => {

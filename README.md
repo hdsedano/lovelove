@@ -1,4 +1,4 @@
-# Love Love
+# lovelove.ink
 
 ## Reveal messages
 

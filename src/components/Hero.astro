@@ -1,9 +1,12 @@
+---
+import Wordmark from './Wordmark.astro';
+---
 <section class="portada" id="portada">
   <svg id="composicion" aria-hidden="true" focusable="false"></svg>
   <div class="grano" aria-hidden="true"></div>
 
   <header class="barra">
-    <span>Love Love</span>
+    <Wordmark />
     <a href="#historia">The story</a>
   </header>
 
@@ -21,10 +24,9 @@
       <p id="mensaje" aria-live="polite"></p>
       <div class="acciones">
         <button class="btn2" id="otra" type="button">One more</button>
-        <button class="btn2 claro" type="button" data-leer-historia>Read the story ↓</button>
+        <button class="btn2 claro" id="pasar" type="button">Pass it on</button>
+        <span class="pase-estado" id="pase-estado" aria-live="polite"></span>
       </div>
     </div>
   </div>
-
-  <p class="ayuda"><span>If it's more than a rough day: in the US, call or text <a href="tel:988">988</a>. Elsewhere: <a href="https://findahelpline.com" rel="noopener">findahelpline.com</a></span></p>
 </section>
