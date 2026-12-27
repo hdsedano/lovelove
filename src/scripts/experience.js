@@ -290,7 +290,7 @@
     ctx.drawImage(fondo, 0, 0);
 
     try {
-      await document.fonts.load('400 64px "Instrument Serif"');
+      await document.fonts.load('400 92px "Instrument Serif"');
       await document.fonts.load('400 40px "Libre Bodoni"');
     } catch (e) {}
 
@@ -298,16 +298,20 @@
     const padX = 72;
     const padTop = 78;
     const padBottom = 118;
-    ctx.font = '400 64px "Instrument Serif", Georgia, serif';
-    let size = 64;
+    const maxW = cardW - padX * 2;
+    const maxBlockH = 980 - padTop - padBottom - 28;
+    const largo = texto.trim().length;
+    let size = largo <= 28 ? 90 : largo <= 52 ? 86 : 84;
     let lineas = [];
+    let lineH = Math.round(size * 1.12);
     do {
       ctx.font = `400 ${size}px "Instrument Serif", Georgia, serif`;
-      lineas = envolver(ctx, texto, cardW - padX * 2);
-      if (lineas.length <= 7 && lineas.every(l => ctx.measureText(l).width <= cardW - padX * 2)) break;
+      lineas = envolver(ctx, texto, maxW);
+      lineH = Math.round(size * 1.12);
+      const cabe = lineas.length <= 8 && lineas.every(l => ctx.measureText(l).width <= maxW) && lineas.length * lineH <= maxBlockH;
+      if (cabe) break;
       size -= 2;
-    } while (size > 36);
-    const lineH = Math.round(size * 1.16);
+    } while (size > 48);
     const cardH = Math.min(980, Math.max(620, padTop + lineas.length * lineH + padBottom + 36));
     const sombra = 16;
     const marco = 28;
