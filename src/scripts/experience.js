@@ -151,7 +151,7 @@
     if (!paseEstado) return;
     paseEstado.textContent = texto;
     clearTimeout(estadoTimer);
-    estadoTimer = setTimeout(() => { paseEstado.textContent = ''; }, 2400);
+    estadoTimer = setTimeout(() => { paseEstado.textContent = ''; }, 2800);
   }
 
   function envolver(ctx, texto, max) {
@@ -170,81 +170,105 @@
     return lineas;
   }
 
-  function grano(ctx, w, h) {
-    const img = ctx.getImageData(0, 0, w, h);
+  function granoEn(ctx, x, y, w, h) {
+    const img = ctx.getImageData(x, y, w, h);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
-      const n = (Math.random() - .5) * 18;
+      const n = (Math.random() - .5) * 14;
       d[i] = Math.max(0, Math.min(255, d[i] + n));
       d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
       d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
     }
-    ctx.putImageData(img, 0, 0);
+    ctx.putImageData(img, x, y);
   }
 
-  function hexAlpha(hex, a) {
-    const n = hex.replace('#', '');
-    const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
-    return `rgba(${r},${g},${b},${a})`;
+  function cargarImagen(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('svg'));
+      img.src = url;
+    });
   }
 
-  async function dibujarPostal() {
-    const texto = mensajeActual || msg.textContent || '';
-    const W = 1800, H = 1200;
+  function hornearGrupo(live, dest) {
+    const cs = getComputedStyle(live);
+    if (cs.transform && cs.transform !== 'none') {
+      const bb = live.getBBox();
+      const origin = cs.transformOrigin.split(' ');
+      const ox = bb.x + parseFloat(origin[0]);
+      const oy = bb.y + parseFloat(origin[1] || origin[0]);
+      dest.setAttribute('transform', `translate(${ox} ${oy}) ${cs.transform} translate(${-ox} ${-oy})`);
+    }
+    if (cs.opacity && cs.opacity !== '1') dest.setAttribute('opacity', cs.opacity);
+    dest.removeAttribute('class');
+    dest.style.cssText = cs.mixBlendMode && cs.mixBlendMode !== 'normal' ? `mix-blend-mode:${cs.mixBlendMode}` : '';
+  }
+
+  function svgHorneado() {
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', NS);
+    const liveGroups = svg.querySelectorAll('.f, .b');
+    const cloneGroups = clone.querySelectorAll('.f, .b');
+    liveGroups.forEach((node, i) => hornearGrupo(node, cloneGroups[i]));
+    clone.querySelectorAll('[class]').forEach(node => node.removeAttribute('class'));
+    return clone;
+  }
+
+  async function rasterizarComposicion(W, H) {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#F5F2EB';
+    const fondo = (paletaActual && paletaActual.fondo) || getComputedStyle(portada).backgroundColor || '#F5F2EB';
+    ctx.fillStyle = fondo;
     ctx.fillRect(0, 0, W, H);
-    grano(ctx, W, H);
 
-    const acento = (paletaActual && paletaActual.acento) || '#C82323';
-    ctx.fillStyle = hexAlpha(acento, .16);
-    ctx.beginPath();
-    ctx.arc(W * .86, H * .18, 210, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = hexAlpha(acento, .1);
-    ctx.beginPath();
-    ctx.ellipse(W * .14, H * .82, 180, 120, -.4, 0, Math.PI * 2);
-    ctx.fill();
+    const vb = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+    const srcW = vb[2] || portada.getBoundingClientRect().width;
+    const srcH = vb[3] || portada.getBoundingClientRect().height;
+    if (!srcW || !srcH || !svg.childNodes.length) return canvas;
 
+    const clone = svgHorneado();
+    const escala = Math.max(W / srcW, H / srcH);
+    const outW = Math.ceil(srcW * escala);
+    const outH = Math.ceil(srcH * escala);
+    clone.setAttribute('viewBox', `0 0 ${srcW} ${srcH}`);
+    clone.setAttribute('width', String(outW));
+    clone.setAttribute('height', String(outH));
+    const xml = new XMLSerializer().serializeToString(clone);
+    const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
     try {
-      await document.fonts.load('400 78px "Instrument Serif"');
-      await document.fonts.load('400 46px "Libre Bodoni"');
-    } catch (e) {}
-
-    ctx.fillStyle = '#141414';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    let size = 78;
-    let lineas = [];
-    do {
-      ctx.font = `400 ${size}px "Instrument Serif", Georgia, serif`;
-      lineas = envolver(ctx, texto, W * .72);
-      if (lineas.length <= 6 && lineas.every(l => ctx.measureText(l).width <= W * .72)) break;
-      size -= 2;
-    } while (size > 40);
-    const lineH = Math.round(size * 1.18);
-    const blockH = lineas.length * lineH;
-    let y = (H - blockH) / 2 - 18;
-    for (const linea of lineas) {
-      ctx.fillText(linea, W / 2, y);
-      y += lineH;
+      const img = await cargarImagen(url);
+      ctx.drawImage(img, (W - outW) / 2, (H - outH) / 2, outW, outH);
+    } finally {
+      URL.revokeObjectURL(url);
     }
+    return canvas;
+  }
 
-    const marca = 46;
+  function rectRedondeado(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function dibujarMarca(ctx, cx, base, marca) {
     ctx.font = `400 ${marca}px "Libre Bodoni", Georgia, serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     const left = 'lovelove', right = 'ink';
     const lw = ctx.measureText(left).width;
     const rw = ctx.measureText(right).width;
-    const dot = marca * .18;
+    const dot = marca * .2;
     const gap = marca * .12;
     const total = lw + gap + dot + gap + rw;
-    const x0 = (W - total) / 2;
-    const base = H - 92;
+    const x0 = cx - total / 2;
     ctx.fillStyle = '#141414';
     ctx.fillText(left, x0, base);
     ctx.fillStyle = '#C82323';
@@ -253,10 +277,100 @@
     ctx.fill();
     ctx.fillStyle = '#141414';
     ctx.fillText(right, x0 + lw + gap + dot + gap, base);
+  }
+
+  async function dibujarPostal() {
+    const texto = mensajeActual || msg.textContent || '';
+    const W = 1080, H = 1350;
+    const fondo = await rasterizarComposicion(W, H);
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(fondo, 0, 0);
+
+    try {
+      await document.fonts.load('400 64px "Instrument Serif"');
+      await document.fonts.load('400 40px "Libre Bodoni"');
+    } catch (e) {}
+
+    const cardW = 860;
+    const padX = 72;
+    const padTop = 78;
+    const padBottom = 118;
+    ctx.font = '400 64px "Instrument Serif", Georgia, serif';
+    let size = 64;
+    let lineas = [];
+    do {
+      ctx.font = `400 ${size}px "Instrument Serif", Georgia, serif`;
+      lineas = envolver(ctx, texto, cardW - padX * 2);
+      if (lineas.length <= 7 && lineas.every(l => ctx.measureText(l).width <= cardW - padX * 2)) break;
+      size -= 2;
+    } while (size > 36);
+    const lineH = Math.round(size * 1.16);
+    const cardH = Math.min(980, Math.max(620, padTop + lineas.length * lineH + padBottom + 36));
+    const sombra = 16;
+    const marco = 28;
+    const hoja = document.createElement('canvas');
+    hoja.width = cardW + marco * 2;
+    hoja.height = cardH + marco * 2;
+    const c2 = hoja.getContext('2d');
+    const x = marco, y0 = marco;
+
+    c2.fillStyle = '#141414';
+    rectRedondeado(c2, x + sombra, y0 + sombra, cardW, cardH, 10);
+    c2.fill();
+    c2.fillStyle = '#F5F2EB';
+    rectRedondeado(c2, x, y0, cardW, cardH, 10);
+    c2.fill();
+    c2.save();
+    rectRedondeado(c2, x + 3, y0 + 3, cardW - 6, cardH - 6, 8);
+    c2.clip();
+    granoEn(c2, x, y0, cardW, cardH);
+    c2.restore();
+    c2.lineWidth = 5;
+    c2.strokeStyle = '#141414';
+    rectRedondeado(c2, x, y0, cardW, cardH, 10);
+    c2.stroke();
+
+    c2.fillStyle = '#141414';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.font = `400 ${size}px "Instrument Serif", Georgia, serif`;
+    const blockH = lineas.length * lineH;
+    let y = y0 + padTop + (cardH - padTop - padBottom - blockH) / 2 + lineH / 2;
+    for (const linea of lineas) {
+      c2.fillText(linea, hoja.width / 2, y);
+      y += lineH;
+    }
+    dibujarMarca(c2, hoja.width / 2, y0 + cardH - 52, 38);
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(-1.1 * Math.PI / 180);
+    ctx.drawImage(hoja, -hoja.width / 2, -hoja.height / 2);
+    ctx.restore();
 
     return await new Promise((resolve, reject) => {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('postcard')), 'image/png');
     });
+  }
+
+  function descargar(blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'lovelove.ink.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function copiarImagen(blob) {
+    if (!navigator.clipboard || !window.ClipboardItem || !navigator.clipboard.write) return false;
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': Promise.resolve(blob) })]);
+    return true;
   }
 
   async function pasarPostal() {
@@ -265,24 +379,22 @@
     try {
       const blob = await dibujarPostal();
       const file = new File([blob], 'lovelove.ink.png', { type: 'image/png' });
-      const payload = { files: [file], title: 'lovelove.ink', text: mensajeActual };
-      if (navigator.canShare && navigator.canShare(payload) && navigator.share) {
+      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
         try {
-          await navigator.share(payload);
+          await navigator.share({ files: [file] });
           confirmar('Shared');
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') return;
         }
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'lovelove.ink.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      try {
+        if (await copiarImagen(blob)) {
+          confirmar('Copied — paste anywhere');
+          return;
+        }
+      } catch (err) {}
+      descargar(blob);
       confirmar('Saved');
     } catch (err) {
       confirmar('Try again');
