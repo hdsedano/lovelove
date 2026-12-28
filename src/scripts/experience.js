@@ -16,6 +16,7 @@
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
   const NS = 'http://www.w3.org/2000/svg';
   let bolsa = [], ultimo = -1, holdStart = 0, mensajeActual = '', paletaActual = null, estadoTimer = 0;
+  let fraseNumero = 0, semillaComposicion = 0;
 
   function siguiente() {
     if (!bolsa.length) {
@@ -23,7 +24,34 @@
       if (bolsa[bolsa.length - 1] === ultimo) bolsa.unshift(bolsa.pop());
     }
     ultimo = bolsa.pop();
+    fraseNumero = ultimo + 1;
     return MENSAJES[ultimo];
+  }
+
+  function nuevaSemilla() {
+    if (window.crypto && crypto.getRandomValues) {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] >>> 0;
+    }
+    return (Math.random() * 0x100000000) >>> 0;
+  }
+
+  /* FNV-1a over phrase number + composition seed → 4 lowercase hex chars */
+  function huellaSerial(numero, semilla) {
+    let h = 2166136261;
+    const s = numero + ':' + (semilla >>> 0).toString(16);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0').slice(-4);
+  }
+
+  function selloEditorial() {
+    const n = fraseNumero || (ultimo + 1);
+    if (n < 1) return '';
+    return 'no. ' + String(n).padStart(2, '0') + ' · ' + huellaSerial(n, semillaComposicion);
   }
 
   /* closed smooth blob (cut-paper feel) via Catmull-Rom -> cubic Bezier */
@@ -82,6 +110,7 @@
   ];
 
   function componer(fuerza) {
+    semillaComposicion = nuevaSemilla();
     const r = portada.getBoundingClientRect(), W = r.width, H = r.height, m = Math.min(W, H);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.replaceChildren();
@@ -279,6 +308,17 @@
     ctx.fillText(right, x0 + lw + gap + dot + gap, base);
   }
 
+  function dibujarSello(ctx, x, y0, cardW, cardH, texto) {
+    if (!texto) return;
+    ctx.save();
+    ctx.font = '400 15px "Libre Bodoni", Georgia, serif';
+    ctx.fillStyle = 'rgba(20, 20, 20, 0.34)';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(texto, x + cardW - 34, y0 + cardH - 26);
+    ctx.restore();
+  }
+
   async function dibujarPostal() {
     const texto = mensajeActual || msg.textContent || '';
     const W = 1080, H = 1350;
@@ -292,6 +332,7 @@
     try {
       await document.fonts.load('400 92px "Instrument Serif"');
       await document.fonts.load('400 40px "Libre Bodoni"');
+      await document.fonts.load('400 15px "Libre Bodoni"');
     } catch (e) {}
 
     const cardW = 860;
@@ -348,6 +389,7 @@
       y += lineH;
     }
     dibujarMarca(c2, hoja.width / 2, y0 + cardH - 52, 38);
+    dibujarSello(c2, x, y0, cardW, cardH, selloEditorial());
 
     ctx.save();
     ctx.translate(W / 2, H / 2);
